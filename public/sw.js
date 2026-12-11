@@ -1,5 +1,5 @@
 // App shell cache only. API responses are never cached here; the app keeps its own labelled copy.
-const CACHE = 'shell-v1';
+const CACHE = 'shell-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.add('/')).then(() => self.skipWaiting()));
@@ -11,7 +11,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/render')) return;
   const page = e.request.mode === 'navigate';
   const store = (res) => {
     if (res.ok) caches.open(CACHE).then((c) => c.put(page ? '/' : e.request, res.clone()));

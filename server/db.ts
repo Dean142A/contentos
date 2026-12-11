@@ -16,7 +16,22 @@ export async function migrate(db: Db) {
       share_id TEXT PRIMARY KEY, url TEXT NOT NULL, published_on TEXT NOT NULL, text TEXT NOT NULL,
       topic TEXT NOT NULL, format TEXT NOT NULL, impressions INTEGER, engagements INTEGER)`,
     `CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS linkedin (
+      id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL, person_id TEXT NOT NULL, name TEXT NOT NULL,
+      expires_at TEXT NOT NULL, auto_since TEXT)`,
   ], 'write');
+  // Columns added after the first release.
+  for (const column of ['attempts INTEGER NOT NULL DEFAULT 0', 'publish_error TEXT']) {
+    await db.execute(`ALTER TABLE posts ADD COLUMN ${column}`).catch((e: Error) => {
+      if (!/duplicate column/i.test(e.message)) throw e;
+    });
+  }
+}
+
+export async function getLinkedin(db: Db) {
+  const { rows } = await db.execute('SELECT * FROM linkedin WHERE id = 1');
+  const r = rows[0];
+  return r ? { token: String(r.token), personId: String(r.person_id), name: String(r.name), expiresAt: String(r.expires_at), autoSince: r.auto_since === null ? null : String(r.auto_since) } : null;
 }
 
 export async function getSettings(db: Db): Promise<Settings> {
@@ -36,7 +51,7 @@ export function toPost(r: Row): Post {
     ...draftSchema.parse(JSON.parse(String(r.draft))),
     id: Number(r.id), status: String(r.status) as Post['status'], footer: String(r.footer),
     postUrl: str(r.post_url), postedAt: str(r.posted_at), impressions: num(r.impressions),
-    engagements: num(r.engagements), revision: Number(r.revision), createdAt: String(r.created_at),
+    engagements: num(r.engagements), revision: Number(r.revision), publishError: r.publish_error === undefined ? null : str(r.publish_error), createdAt: String(r.created_at),
   };
 }
 

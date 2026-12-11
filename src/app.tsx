@@ -88,7 +88,7 @@ export function App() {
       )}
       {path === '/history' ? <History state={state} query={query} open={open} />
         : path === '/analytics' ? <Analytics state={state} query={query} run={run} offline={offline} />
-        : path === '/settings' ? <Settings initial={state.settings} run={run} offline={offline} signOut={signOut} toast={setMessage} />
+        : path === '/settings' ? <Settings initial={state.settings} latest={state.posts[0]?.id} linkedin={state.linkedin} run={run} offline={offline} signOut={signOut} toast={setMessage} />
         : <Today state={state} post={post} open={open} run={run} toast={setMessage} offline={offline} />}
       {message && <div className="toast" role="status">{message}</div>}
     </AppShell>

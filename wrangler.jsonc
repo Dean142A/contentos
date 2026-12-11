@@ -5,5 +5,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": "dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   "routes": [{ "pattern": "post.deanogude.xyz", "custom_domain": true }],
+  "browser": { "binding": "BROWSER" },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": { "APP_ORIGIN": "https://post.deanogude.xyz" },
   "observability": { "enabled": true }
 }

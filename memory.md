@@ -11,6 +11,7 @@ tags: ["memory"]
 
 | State (2026-12-11) | |
 | --- | --- |
-| App | deployed, waiting for `scripts/setup-production.sh` |
-| Writer | scheduled task not created yet |
+| App | live at post.deanogude.xyz |
+| Writer | scheduled task `trig_01VMVPkQqV8GJPAuMApFhUsS`, daily 15:00 Lagos |
+| Auto-posting | built, waiting for a LinkedIn developer app |
 | Decisions | `.memory/architecture.memory.md` |

@@ -5,11 +5,15 @@ import { draftSchema, editSchema, fullCaption, localDate, metricsSchema, postedS
 import { overlap } from '../shared/classify';
 import { parseAnalytics } from '../shared/linkedin';
 import { pickTopic, topicStats } from '../shared/strategy';
-import { getSettings, historyRows, importAnalytics, saveSettings, toPost, type Db } from './db';
+import { getLinkedin, getSettings, historyRows, importAnalytics, saveSettings, toPost, type Db } from './db';
+import { authorizeUrl, exchangeCode, type Fetch } from './linkedin';
+import { seal } from './vault';
+import type { Render } from './publisher';
 import { createSession, safeEqual, SESSION_DAYS, validSession } from './auth';
 
 export interface Env { APP_PASSCODE: string; SESSION_SECRET: string; INGEST_TOKEN: string }
-export interface Deps { db: Db; env: Env; now?: () => Date }
+export interface LinkedinApp { clientId: string; clientSecret: string }
+export interface Deps { db: Db; env: Env; now?: () => Date; linkedin?: LinkedinApp; fetcher?: Fetch; render?: Render }
 
 const MAX_OVERLAP = 0.35;
 
@@ -46,6 +50,28 @@ export function createApp(resolve: (c: Context) => Promise<Deps> | Deps) {
   });
 
   app.post('/logout', (c) => { deleteCookie(c, 'session', { path: '/' }); return c.json({ ok: true }); });
+
+  app.get('/linkedin/callback', async (c) => {
+    const { db, env, linkedin, fetcher = fetch, now = () => new Date() } = c.var.deps;
+    const state = getCookie(c, 'li_state');
+    deleteCookie(c, 'li_state', { path: '/api/linkedin' });
+    const code = c.req.query('code');
+    if (!linkedin || !code || !state || state !== c.req.query('state') || !(await validSession(`oauth:${env.SESSION_SECRET}`, state))) {
+      return c.redirect('/settings?linkedin=failed');
+    }
+    try {
+      const redirectUri = `${new URL(c.req.url).origin}/api/linkedin/callback`;
+      const account = await exchangeCode(fetcher, { code, redirectUri, ...linkedin });
+      await db.execute({
+        sql: `INSERT INTO linkedin (id, token, person_id, name, expires_at) VALUES (1,?,?,?,?)
+              ON CONFLICT(id) DO UPDATE SET token = excluded.token, person_id = excluded.person_id, name = excluded.name, expires_at = excluded.expires_at`,
+        args: [await seal(env.SESSION_SECRET, account.accessToken), account.personId, account.name, new Date(now().getTime() + account.expiresIn * 1000).toISOString()],
+      });
+      return c.redirect('/settings?linkedin=connected');
+    } catch {
+      return c.redirect('/settings?linkedin=failed');
+    }
+  });
 
   // ── Writer endpoints (the scheduled Claude task), bearer token ──
   const writer = new Hono<{ Variables: { deps: Deps } }>();
@@ -121,7 +147,9 @@ export function createApp(resolve: (c: Context) => Promise<Deps> | Deps) {
     const today = localDate(settings.timezone, now());
     const [{ rows }, history] = await Promise.all([db.execute('SELECT * FROM posts ORDER BY local_date DESC LIMIT 120'), historyRows(db)]);
     const top = history.filter((h) => h.impressions !== null).sort((a, b) => b.impressions! - a.impressions!).slice(0, 10);
+    const account = await getLinkedin(db);
     return c.json({
+      linkedin: { available: !!c.var.deps.linkedin, name: account?.name ?? null, expiresAt: account?.expiresAt ?? null, autoSince: account?.autoSince ?? null },
       today, settings, posts: rows.map(toPost), topics: topicStats(history, today),
       top: top.map((t) => ({ title: t.text.split('\n')[0].slice(0, 110), url: t.url, topic: t.topic, publishedOn: t.publishedOn, impressions: t.impressions, engagements: t.engagements })),
       coverage: { posts: history.length, measured: history.filter((h) => h.impressions !== null).length },
@@ -146,15 +174,16 @@ export function createApp(resolve: (c: Context) => Promise<Deps> | Deps) {
     const parsed = postedSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'Enter a valid https link, or leave it empty.' }, 400);
     const r = await c.var.deps.db.execute({
-      sql: "UPDATE posts SET status = 'posted', post_url = ?, posted_at = ? WHERE id = ? AND status != 'posted'",
+      sql: "UPDATE posts SET status = 'posted', post_url = ?, posted_at = ? WHERE id = ? AND status NOT IN ('posted', 'publishing')",
       args: [parsed.data.url, parsed.data.postedAt, idOf(c)],
     });
     return c.json(changed(r.rowsAffected), r.rowsAffected ? 200 : 409);
   });
 
-  for (const [path, from, to] of [['skip', 'ready', 'skipped'], ['restore', 'skipped', 'ready']] as const) {
+  // "restore" also covers an unknown outcome, once Dean has confirmed nothing appeared on LinkedIn.
+  for (const [path, from, to] of [['skip', 'ready', 'skipped'], ['restore', 'skipped', 'ready'], ['retry', 'unknown', 'ready']] as const) {
     own.post(`/posts/:id/${path}`, async (c) => {
-      const r = await c.var.deps.db.execute({ sql: 'UPDATE posts SET status = ? WHERE id = ? AND status = ?', args: [to, idOf(c), from] });
+      const r = await c.var.deps.db.execute({ sql: 'UPDATE posts SET status = ?, attempts = 0, publish_error = NULL WHERE id = ? AND status = ?', args: [to, idOf(c), from] });
       return c.json(changed(r.rowsAffected), r.rowsAffected ? 200 : 409);
     });
   }
@@ -168,6 +197,42 @@ export function createApp(resolve: (c: Context) => Promise<Deps> | Deps) {
     });
     return c.json(changed(r.rowsAffected), r.rowsAffected ? 200 : 409);
   });
+
+  // Draws a post exactly as auto-posting would, so it can be checked before switching that on.
+  own.get('/posts/:id/server-image', async (c) => {
+    const { db, render } = c.var.deps;
+    const { rows } = await db.execute({ sql: 'SELECT * FROM posts WHERE id = ?', args: [idOf(c)] });
+    if (!rows[0] || !render) return c.json({ error: 'Server rendering is not available here.' }, 404);
+    try {
+      const png = await render(toPost(rows[0]).image, await getSettings(db));
+      return c.body(png as Uint8Array<ArrayBuffer>, 200, { 'content-type': 'image/png' });
+    } catch (e) {
+      console.error('render failed', (e as Error).message);
+      return c.json({ error: 'The server could not draw the image.' }, 502);
+    }
+  });
+
+  own.get('/linkedin/connect', async (c) => {
+    const { env, linkedin } = c.var.deps;
+    if (!linkedin) return c.redirect('/settings?linkedin=failed');
+    // Signed with a different key from the login session, because this value travels through URLs. Valid 10 minutes.
+    const state = await createSession(`oauth:${env.SESSION_SECRET}`, Date.now() - SESSION_DAYS * 864e5 + 6e5);
+    const url = new URL(c.req.url);
+    setCookie(c, 'li_state', state, { httpOnly: true, sameSite: 'Lax', secure: url.protocol === 'https:', path: '/api/linkedin', maxAge: 600 });
+    return c.redirect(authorizeUrl(linkedin.clientId, `${url.origin}/api/linkedin/callback`, state));
+  });
+
+  own.put('/linkedin/auto', async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const on = typeof body === 'object' && body !== null && 'on' in body && body.on === true;
+    const { db, now = () => new Date() } = c.var.deps;
+    // Starts from tomorrow, so a post already shared by hand today can never be sent twice.
+    const since = on ? localDate((await getSettings(db)).timezone, now()) : null;
+    const r = await db.execute({ sql: 'UPDATE linkedin SET auto_since = ? WHERE id = 1', args: [since] });
+    return c.json(r.rowsAffected ? { ok: true } : { error: 'Connect LinkedIn first.' }, r.rowsAffected ? 200 : 409);
+  });
+
+  own.delete('/linkedin', async (c) => { await c.var.deps.db.execute('DELETE FROM linkedin'); return c.json({ ok: true }); });
 
   own.put('/settings', async (c) => {
     const parsed = settingsSchema.safeParse(await c.req.json().catch(() => null));

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Settings as S } from '../../shared/post';
-import { api } from '../api';
+import { api, type AppState } from '../api';
+import { ConfirmSheet } from '../components/molecules';
 
 const FOOTERS = [
   ['Short', 'Sign-off only', "I'm Dean Ogude, until next time."],
@@ -16,8 +17,8 @@ async function toAvatar(file: File) {
   return canvas.toDataURL('image/jpeg', 0.9);
 }
 
-export function Settings({ initial, run, offline, signOut, toast }:
-  { initial: S; run: (t: () => Promise<unknown>, d?: string) => Promise<boolean>; offline: boolean; signOut: () => void; toast: (m: string) => void }) {
+export function Settings({ initial, latest, linkedin, run, offline, signOut, toast }:
+  { initial: S; latest: number | undefined; linkedin: AppState['linkedin']; run: (t: () => Promise<unknown>, d?: string) => Promise<boolean>; offline: boolean; signOut: () => void; toast: (m: string) => void }) {
   const [s, setS] = useState(initial);
   const set = <K extends keyof S>(key: K, value: S[K]) => setS((p) => ({ ...p, [key]: value }));
 
@@ -47,7 +48,40 @@ export function Settings({ initial, run, offline, signOut, toast }:
           <button className="btn block primary" disabled={offline}>Save settings</button>
         </div>
       </form>
+      <LinkedinCard latest={latest} linkedin={linkedin} run={run} offline={offline} />
       <button className="btn" style={{ marginTop: 15 }} onClick={signOut}>Sign out</button>
     </>
+  );
+}
+
+function LinkedinCard({ linkedin, latest, run, offline }: { latest: number | undefined; linkedin: AppState['linkedin']; run: (t: () => Promise<unknown>, d?: string) => Promise<boolean>; offline: boolean }) {
+  const [confirm, setConfirm] = useState(false);
+  const days = linkedin.expiresAt ? Math.floor((Date.parse(linkedin.expiresAt) - Date.now()) / 864e5) : 0;
+  const result = new URLSearchParams(location.search).get('linkedin');
+  const auto = (on: boolean) => run(() => api('/linkedin/auto', 'PUT', { on }), on ? 'Auto-posting starts tomorrow' : 'Auto-posting is off');
+
+  return (
+    <section className="card" style={{ maxWidth: 665, marginTop: 15 }}>
+      <h2>LinkedIn</h2>
+      <p className="sub">Posts the image and caption for you between 4:30 and 6:00 PM.</p>
+      <div className="step-body">
+        {result === 'failed' && <p className="note warn">LinkedIn was not connected. Please try again.</p>}
+        {!linkedin.available && <p className="note">Add your LinkedIn app keys first: run scripts/connect-linkedin.sh.</p>}
+        {linkedin.name && <div className="kv"><span>Connected as</span><span>{linkedin.name}</span></div>}
+        {linkedin.name && <div className="kv"><span>Access</span><span>{days > 0 ? `${days} days left` : 'Expired'}</span></div>}
+        {linkedin.name && days <= 7 && <p className="note warn">LinkedIn access lasts 60 days. Reconnect to keep auto-posting.</p>}
+        {linkedin.name && (
+          <div className="segmented">
+            <button type="button" aria-pressed={!linkedin.autoSince} disabled={offline} onClick={() => void auto(false)}>Manual<small>You post it</small></button>
+            <button type="button" aria-pressed={!!linkedin.autoSince} disabled={offline || days <= 0} onClick={() => !linkedin.autoSince && setConfirm(true)}>Automatic<small>Posts without asking</small></button>
+          </div>
+        )}
+        {latest !== undefined && <a className="btn" href={`/api/posts/${latest}/server-image`} target="_blank" rel="noreferrer">Check the server-drawn image</a>}
+        {linkedin.available && <a className="btn block" href="/api/linkedin/connect">{linkedin.name ? 'Reconnect LinkedIn' : 'Connect LinkedIn'}</a>}
+        {linkedin.name && <button type="button" className="btn" disabled={offline} onClick={() => run(() => api('/linkedin', 'DELETE'), 'Disconnected')}>Disconnect</button>}
+      </div>
+      <ConfirmSheet open={confirm} title="Post automatically?" text="From tomorrow, each ready post goes to your public profile without asking. Skip or edit it before its time to stop it."
+        keep="Keep manual" confirm="Turn on" onClose={() => setConfirm(false)} onConfirm={() => { setConfirm(false); void auto(true); }} />
+    </section>
   );
 }

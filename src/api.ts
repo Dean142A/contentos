@@ -1,10 +1,11 @@
-import type { Post, Settings } from '../shared/post';
+import type { LinkedinStatus, Post, Settings } from '../shared/post';
 import type { TopicStat } from '../shared/strategy';
 
 export interface TopPostRow { title: string; url: string; topic: string; publishedOn: string; impressions: number; engagements: number | null }
 export interface AppState {
   today: string; settings: Settings; posts: Post[]; topics: TopicStat[]; top: TopPostRow[];
   coverage: { posts: number; measured: number };
+  linkedin: LinkedinStatus;
 }
 
 export class ApiError extends Error {

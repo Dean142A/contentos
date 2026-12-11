@@ -59,8 +59,9 @@ export function PostView({ post, settings, run, toast, offline }: { post: Post; 
 
   return (
     <article className="card">
-      <h2>{post.status === 'posted' ? 'Posted' : post.status === 'skipped' ? 'Skipped' : 'Ready to post'}</h2>
+      <h2>{{ posted: 'Posted', skipped: 'Skipped', publishing: 'Posting now', unknown: 'Check LinkedIn', ready: 'Ready to post' }[post.status]}</h2>
       <p className="sub">{post.topic} · {post.hook}</p>
+      {post.publishError && <p className="note warn" role="alert" style={{ marginTop: 12 }}>{post.publishError}</p>}
 
       <Step n={1} title="Image" hint="1080 × 1350 PNG, drawn on this device." done={done.saved || post.status === 'posted'}>
         <PostImage image={post.image} settings={settings} alt={post.altText} onRender={onRender} />
@@ -81,6 +82,7 @@ export function PostView({ post, settings, run, toast, offline }: { post: Post; 
         {canShare && <button className="btn block" disabled={blocked} onClick={share}>Share image</button>}
         <a className="btn block" href="https://www.linkedin.com/feed/" target="_blank" rel="noreferrer">Open LinkedIn</a>
         {post.status === 'ready' && <button className="btn" disabled={offline} onClick={() => setConfirmSkip(true)}>Skip this post</button>}
+        {post.status === 'unknown' && <button className="btn" disabled={offline} onClick={() => run(() => api(`/posts/${post.id}/retry`, 'POST'), 'Back to ready')}>It is not on LinkedIn</button>}
         {post.status === 'skipped' && <button className="btn" disabled={offline} onClick={() => run(() => api(`/posts/${post.id}/restore`, 'POST'), 'Restored')}>Restore post</button>}
       </Step>
 

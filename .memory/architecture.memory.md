@@ -16,4 +16,5 @@ tags: ["memory", "architecture"]
 | Vite + React + Hono instead of Next.js | static PWA plus a small API fits a Worker | Next.js via adapter |
 | PNG drawn on the device with canvas | no server renderer or image storage | Playwright, satori |
 | Topic score from top-50 hit rate | LinkedIn exports numbers for 50 posts only | treating others as zero (rejected) |
-| No LinkedIn publishing yet | manual posting is the MVP | member publishing API |
+| Auto-post via official member API (`w_member_social`), opt-in, starts next day | Dean asked for it; no browser automation | manual only |
+| Server image drawn by Cloudflare Browser Rendering | same renderer as the phone | satori |

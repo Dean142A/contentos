@@ -55,7 +55,8 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
-export type Status = 'ready' | 'posted' | 'skipped';
+export type Status = 'ready' | 'publishing' | 'unknown' | 'posted' | 'skipped';
+export interface LinkedinStatus { available: boolean; name: string | null; expiresAt: string | null; autoSince: string | null }
 export interface Post extends Draft {
   id: number;
   status: Status;
@@ -65,16 +66,26 @@ export interface Post extends Draft {
   impressions: number | null;
   engagements: number | null;
   revision: number;
+  publishError: string | null;
   createdAt: string;
 }
 
 export const fullCaption = (p: Pick<Post, 'body' | 'footer'>) => (p.footer ? `${p.body}\n\n${p.footer}` : p.body);
 
-/** A different posting time each day, between 4:30 and 6:00 PM in Dean's timezone. */
-export function suggestedTime(date: string) {
-  const day = Math.floor(Date.parse(date) / 864e5);
+/** Minutes after midnight: a different time each day, between 4:30 and 6:00 PM. */
+function slot(date: string) {
   // 37 is coprime with 91, so the minute only repeats every 91 days.
-  const minutes = 16 * 60 + 30 + ((day * 37) % 91);
+  return 16 * 60 + 30 + ((Math.floor(Date.parse(date) / 864e5) * 37) % 91);
+}
+
+/** True from the day's slot until 6:30 PM. A missed post is never published late. */
+export function isDue(date: string, timeZone: string, now: Date) {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now).split(':').map(Number);
+  return h * 60 + m >= slot(date) && h * 60 + m <= 18 * 60 + 30;
+}
+
+export function suggestedTime(date: string) {
+  const minutes = slot(date);
   return `${Math.floor(minutes / 60) - 12}:${String(minutes % 60).padStart(2, '0')} PM`;
 }
 

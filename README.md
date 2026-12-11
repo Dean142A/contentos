@@ -20,6 +20,19 @@ Live: https://post.deanogude.xyz
 3. Create a daily scheduled task (claude.ai/code/routines) in that environment, daily at 3:00 PM, with `generator/PROMPT.md` pasted in as the instructions.
 4. On your phone, open the live link, sign in, then **Add to Home Screen**.
 
+## Auto-posting (optional)
+
+```
+connect LinkedIn ─▶ Settings: Automatic ─▶ from the next day, posts at that day's slot (4:30–6:00 PM)
+```
+
+1. At https://www.linkedin.com/developers/apps create an app (it asks for a LinkedIn Page).
+2. Products tab: add **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect**.
+3. Auth tab: add the redirect URL `https://post.deanogude.xyz/api/linkedin/callback`.
+4. In Terminal: `./scripts/connect-linkedin.sh`, then **Connect LinkedIn** in Settings.
+
+LinkedIn access expires every 60 days; reconnect from Settings. A post whose outcome is unclear is never retried; the app asks you to check LinkedIn.
+
 ## Local development
 
 ```
@@ -37,4 +50,4 @@ Export content analytics from LinkedIn and upload it on the Analytics screen. To
 
 ## Not built yet
 
-Direct publishing through LinkedIn's API, push notifications, a content calendar and automatic age-matched scoring (24h/72h/7d) from `PROJECT.md`.
+Push notifications, a content calendar and automatic age-matched scoring (24h/72h/7d) from `PROJECT.md`.

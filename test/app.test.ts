@@ -3,6 +3,9 @@ import { zipSync, strToU8 } from 'fflate';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../server/app';
 import { migrate } from '../server/db';
+import { escapeCommentary } from '../server/linkedin';
+import { publishDue } from '../server/publisher';
+import { seal } from '../server/vault';
 import { parseAnalytics, parseShares } from '../shared/linkedin';
 import { laneFor, topicStats } from '../shared/strategy';
 import { suggestedTime } from '../shared/post';
@@ -10,6 +13,7 @@ import { suggestedTime } from '../shared/post';
 const env = { APP_PASSCODE: 'test-passcode-123', SESSION_SECRET: 'test-session-secret-123', INGEST_TOKEN: 'test-ingest-token-123' };
 const NOW = new Date('2026-12-11T06:00:00Z');
 let app: ReturnType<typeof createApp>;
+let testDb: ReturnType<typeof createClient>;
 
 const draft = {
   localDate: '2026-12-11', topic: 'DevOps & Cloud', format: 'scenario',
@@ -31,6 +35,7 @@ beforeEach(async () => {
   const db = createClient({ url: ':memory:' });
   // In-memory libsql gives each batch transaction its own database, so run the schema statement by statement.
   await migrate({ execute: db.execute.bind(db), batch: async (s) => { const out = []; for (const q of s) out.push(await db.execute(q as string)); return out; } });
+  testDb = db;
   app = createApp(() => ({ db, env, now: () => NOW }));
 });
 
@@ -102,4 +107,64 @@ describe('imports and strategy', () => {
     const lanes = Array.from({ length: 10 }, (_, i) => laneFor(`2026-12-${String(i + 1).padStart(2, '0')}`));
     expect([lanes.filter((l) => l === 'proven').length, lanes.filter((l) => l === 'variation').length]).toEqual([7, 2]);
   });
+});
+
+describe('auto-posting', () => {
+  const DUE = new Date('2026-12-11T16:30:00Z'); // 5:30 PM in Lagos, after the 5:00 PM slot
+  const render = async () => new Uint8Array([137, 80, 78, 71]);
+  const linkedin = (post: () => Response | Promise<Response>) => {
+    const calls: string[] = [];
+    const fetcher = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes('initializeUpload')) return Response.json({ value: { uploadUrl: 'https://upload.test/x', image: 'urn:li:image:1' } });
+      if (url.startsWith('https://upload.test')) return new Response(null, { status: 201 });
+      return post();
+    }) as typeof fetch;
+    return { calls, fetcher };
+  };
+  const ok = () => new Response(null, { status: 201, headers: { 'x-restli-id': 'urn:li:share:1' } });
+  async function connect(autoSince: string | null) {
+    await call('/writer/drafts', json(draft, bearer));
+    await testDb.execute({ sql: 'INSERT INTO linkedin VALUES (1,?,?,?,?,?)', args: [await seal(env.SESSION_SECRET, 'tok'), 'abc', 'Dean', '2027-01-01T00:00:00Z', autoSince] });
+  }
+  const run = (fetcher: typeof fetch, now = DUE) => publishDue({ db: testDb, secret: env.SESSION_SECRET, render, fetcher, now });
+  const status = async () => String((await testDb.execute('SELECT status FROM posts')).rows[0].status);
+
+  it('publishes once, only when switched on before today and after the slot', async () => {
+    const li = linkedin(ok);
+    await connect('2026-12-11');
+    expect(await run(li.fetcher)).toBe('idle');
+    await testDb.execute("UPDATE linkedin SET auto_since = '2026-12-10'");
+    expect(await run(li.fetcher, new Date('2026-12-11T15:00:00Z'))).toBe('idle');
+    expect(await run(li.fetcher, new Date('2026-12-11T20:00:00Z'))).toBe('idle');
+    expect(li.calls).toEqual([]);
+    expect(await Promise.all([run(li.fetcher), run(li.fetcher)])).toContain('posted');
+    expect(await run(li.fetcher)).toBe('idle');
+    expect(li.calls.filter((u) => u.endsWith('/rest/posts'))).toHaveLength(1);
+    expect(await status()).toBe('posted');
+  });
+  it('never retries when the outcome is unknown', async () => {
+    const li = linkedin(() => new Response(null, { status: 502 }));
+    await connect('2026-12-10');
+    expect(await run(li.fetcher)).toBe('unknown');
+    expect(await run(li.fetcher)).toBe('idle');
+    expect(await status()).toBe('unknown');
+  });
+  it('stops after a rejection and escapes reserved characters', async () => {
+    const li = linkedin(() => new Response('bad', { status: 422 }));
+    await connect('2026-12-10');
+    expect(await run(li.fetcher)).toBe('rejected');
+    expect(await run(li.fetcher)).toBe('idle');
+    expect(await status()).toBe('ready');
+    expect(escapeCommentary('COUNT(*) on customer_id #1')).toBe('COUNT\\(\\*\\) on customer\\_id \\#1');
+  });
+});
+
+it('does not accept the OAuth state as a login session', async () => {
+  app = createApp(() => ({ db: testDb, env, linkedin: { clientId: 'id', clientSecret: 'secret' } }));
+  const headers = await login();
+  const res = await call('/linkedin/connect', { headers });
+  const state = new URL(res.headers.get('location')!).searchParams.get('state');
+  expect((await call('/state', { headers: { cookie: `session=${state}` } })).status).toBe(401);
 });
