@@ -1,0 +1,9 @@
+:root {
+  --bg: #ffffff; --ink: #131313; --text: #363636; --muted: #737784; --faint: #c1c1c1;
+  --line: #ebebeb; --line-strong: #e5e6eb; --fill: #f5f5f5; --fill-active: #ebebeb; --fill-soft: #f8f9fb;
+  --accent: #5500ff; --lilac-bg: #f2e6ff; --lilac-ink: #2d0059; --cyan-bg: #e6feff; --cyan-ink: #005659;
+  --warn-bg: #ffece6; --warn-ink: #bf3000;
+  --font: 'Instrument Sans Variable', system-ui, sans-serif; --mono: 'DM Mono', ui-monospace, monospace;
+  --r-s: 8px; --r-m: 12px; --r-l: 16px; --r-pill: 999px;
+  --sidebar: 232px; --topbar: 73px;
+}

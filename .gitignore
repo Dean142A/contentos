@@ -1,0 +1,10 @@
+node_modules
+dist
+data/
+.env
+.dev.vars
+.wrangler
+.DS_Store
+# private source material
+Linkedin posts pictures/
+*.pdf
