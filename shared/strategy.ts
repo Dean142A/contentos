@@ -41,7 +41,7 @@ export function pickTopic(stats: TopicStat[], recent: Topic[], date: string): { 
   const lane = laneFor(date);
   const technical = stats.filter((s) => s.topic !== 'Other' && s.topic !== 'Design & Brand');
   const day = Math.floor(Date.parse(date) / 864e5);
-  const fresh = technical.filter((s) => !recent.slice(0, 1).includes(s.topic));
+  const fresh = technical.filter((s) => s.topic !== recent[0]);
   const proven = fresh.slice(0, 3);
   const rest = fresh.slice(3);
   const pool = lane === 'experiment' && rest.length ? rest : proven;
@@ -51,4 +51,12 @@ export function pickTopic(stats: TopicStat[], recent: Topic[], date: string): { 
     topic: chosen.topic, lane,
     reason: `${lane}: ${chosen.hits} of ${chosen.posts} ${chosen.topic} posts reached your top 50 in the last 300 days.`,
   };
+}
+
+const ROTATION: Format[] = ['code', 'scenario', 'quiz', 'scenario', 'code', 'explainer', 'quiz'];
+
+/** Mixes code cards and quizzes with text cards, never the same format twice running. */
+export function suggestFormat(date: string, previous: Format | undefined): Format {
+  const i = Math.floor(Date.parse(date) / 864e5) % ROTATION.length;
+  return ROTATION[i] === previous ? ROTATION[(i + 1) % ROTATION.length] : ROTATION[i];
 }

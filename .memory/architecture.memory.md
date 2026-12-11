@@ -18,3 +18,5 @@ tags: ["memory", "architecture"]
 | Topic score from top-50 hit rate | LinkedIn exports numbers for 50 posts only | treating others as zero (rejected) |
 | Auto-post via official member API (`w_member_social`), opt-in, starts next day | Dean asked for it; no browser automation | manual only |
 | Server image drawn by Cloudflare Browser Rendering | same renderer as the phone | satori |
+
+| 2026-12-11 | Drafts 3 days ahead, approval hold for unverified claims, learning from published posts, payload-less web push | Dean asked for all proposed improvements | encrypted push payloads |

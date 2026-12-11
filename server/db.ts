@@ -19,6 +19,9 @@ export async function migrate(db: Db) {
     `CREATE TABLE IF NOT EXISTS linkedin (
       id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL, person_id TEXT NOT NULL, name TEXT NOT NULL,
       expires_at TEXT NOT NULL, auto_since TEXT)`,
+    `CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS vapid (id INTEGER PRIMARY KEY CHECK (id = 1), public_key TEXT NOT NULL, private_key TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS notices (key TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)`,
   ], 'write');
   // Columns added after the first release.
   for (const column of ['attempts INTEGER NOT NULL DEFAULT 0', 'publish_error TEXT']) {

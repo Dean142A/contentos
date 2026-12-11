@@ -59,9 +59,17 @@ export function PostView({ post, settings, run, toast, offline }: { post: Post; 
 
   return (
     <article className="card">
-      <h2>{{ posted: 'Posted', skipped: 'Skipped', publishing: 'Posting now', unknown: 'Check LinkedIn', ready: 'Ready to post' }[post.status]}</h2>
+      <h2>{{ posted: 'Posted', skipped: 'Skipped', publishing: 'Posting now', unknown: 'Check LinkedIn', ready: 'Ready to post', held: 'Held for your approval' }[post.status]}</h2>
       <p className="sub">{post.topic} · {post.hook}</p>
       {post.publishError && <p className="note warn" role="alert" style={{ marginTop: 12 }}>{post.publishError}</p>}
+
+      {post.status === 'held' && (
+        <div className="note warn" style={{ marginTop: 12 }}>
+          <p>The writer could not confirm {post.unverified.length === 1 ? 'this claim' : 'these claims'}. Check, edit or approve.</p>
+          {post.unverified.map((claim) => <p key={claim} style={{ marginTop: 6 }}>• {claim}</p>)}
+          <button className="btn primary" style={{ marginTop: 12 }} disabled={offline} onClick={() => run(() => api(`/posts/${post.id}/approve`, 'POST'), 'Approved')}>Approve post</button>
+        </div>
+      )}
 
       <Step n={1} title="Image" hint="1080 × 1350 PNG, drawn on this device." done={done.saved || post.status === 'posted'}>
         <PostImage image={post.image} settings={settings} alt={post.altText} onRender={onRender} />
@@ -72,7 +80,7 @@ export function PostView({ post, settings, run, toast, offline }: { post: Post; 
           ? <Editor post={post} run={run} close={() => setEditing(false)} />
           : <>
               <div id="caption" className="input caption">{caption}</div>
-              {post.status === 'ready' && <button className="btn" disabled={offline} onClick={() => setEditing(true)}>Edit post</button>}
+              {(post.status === 'ready' || post.status === 'held') && <button className="btn" disabled={offline} onClick={() => setEditing(true)}>Edit post</button>}
             </>}
       </Step>
 
@@ -81,7 +89,7 @@ export function PostView({ post, settings, run, toast, offline }: { post: Post; 
         <button className="btn block" disabled={blocked} onClick={download}>Download image</button>
         {canShare && <button className="btn block" disabled={blocked} onClick={share}>Share image</button>}
         <a className="btn block" href="https://www.linkedin.com/feed/" target="_blank" rel="noreferrer">Open LinkedIn</a>
-        {post.status === 'ready' && <button className="btn" disabled={offline} onClick={() => setConfirmSkip(true)}>Skip this post</button>}
+        {(post.status === 'ready' || post.status === 'held') && <button className="btn" disabled={offline} onClick={() => setConfirmSkip(true)}>Skip this post</button>}
         {post.status === 'unknown' && <button className="btn" disabled={offline} onClick={() => run(() => api(`/posts/${post.id}/retry`, 'POST'), 'Back to ready')}>It is not on LinkedIn</button>}
         {post.status === 'skipped' && <button className="btn" disabled={offline} onClick={() => run(() => api(`/posts/${post.id}/restore`, 'POST'), 'Restored')}>Restore post</button>}
       </Step>
@@ -113,7 +121,7 @@ export function PostView({ post, settings, run, toast, offline }: { post: Post; 
 
       <ConfirmSheet open={confirmSkip} title="Skip this post?" text="It stays in History and you can restore it." keep="Keep post" confirm="Skip post"
         onClose={() => setConfirmSkip(false)}
-        onConfirm={() => { setConfirmSkip(false); void run(() => api(`/posts/${post.id}/skip`, 'POST'), 'Skipped'); }} />
+        onConfirm={() => { setConfirmSkip(false); void run(() => api(`/posts/${post.id}/${post.status === 'held' ? 'skip-held' : 'skip'}`, 'POST'), 'Skipped'); }} />
     </article>
   );
 }

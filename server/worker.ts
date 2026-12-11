@@ -3,6 +3,8 @@ import { createClient } from '@libsql/client/web';
 import { createApp, type Env } from './app';
 import { migrate, type Db } from './db';
 import { publishDue, type Render } from './publisher';
+import { notifier } from './push';
+import { remind } from './reminders';
 
 interface WorkerEnv extends Env {
   BUNNY_DATABASE_URL: string; BUNNY_DATABASE_AUTH_TOKEN: string;
@@ -42,8 +44,10 @@ const renderer = (env: WorkerEnv): Render => async (image, who) => {
 const app = createApp(async (c) => {
   const env = c.env as WorkerEnv;
   const { LINKEDIN_CLIENT_ID: clientId, LINKEDIN_CLIENT_SECRET: clientSecret } = env;
+  const db = await database(env);
   return {
-    db: await database(env),
+    db,
+    notify: notifier(db, env.SESSION_SECRET, (...args) => fetch(...args), env.APP_ORIGIN),
     env: { APP_PASSCODE: env.APP_PASSCODE, SESSION_SECRET: env.SESSION_SECRET, INGEST_TOKEN: env.INGEST_TOKEN },
     render: renderer(env),
     linkedin: clientId && clientSecret ? { clientId, clientSecret } : undefined,
@@ -59,7 +63,11 @@ export default {
   },
   async scheduled(_event: unknown, env: WorkerEnv) {
     if (!configured(env) || !env.SESSION_SECRET) return;
-    const outcome = await publishDue({ db: await database(env), secret: env.SESSION_SECRET, render: renderer(env), fetcher: (...args) => fetch(...args) });
+    const db = await database(env);
+    const fetcher: typeof fetch = (...args) => fetch(...args);
+    const outcome = await publishDue({ db, secret: env.SESSION_SECRET, render: renderer(env), fetcher });
     if (outcome !== 'idle') console.log(`publish: ${outcome}`);
+    // After publishing, so a notification problem can never delay a post.
+    await remind({ db, notify: notifier(db, env.SESSION_SECRET, fetcher, env.APP_ORIGIN) }).catch((e: Error) => console.error('remind failed', e.message));
   },
 };

@@ -48,6 +48,16 @@ pnpm run deploy
 
 Export content analytics from LinkedIn and upload it on the Analytics screen. To refresh post texts, request a new data export and run `./scripts/setup-production.sh <new Shares.csv>` (this also sets a new passcode and writer token).
 
+## Daily behaviour
+
+| Feature | Rule |
+| --- | --- |
+| Drafts ahead | today plus 3 days; the writer adds at most 2 per run |
+| Formats | rotates code, quiz, scenario and explainer cards |
+| Approval hold | a draft listing unverified claims waits for **Approve post** |
+| Learning | published posts and their numbers feed topic ranking |
+| Notifications | turn on per device in Settings (iPhone: Home Screen app) |
+
 ## Not built yet
 
-Push notifications, a content calendar and automatic age-matched scoring (24h/72h/7d) from `PROJECT.md`.
+Automatic metric collection from LinkedIn (24h/72h/7d); numbers come from the monthly export or manual entry.

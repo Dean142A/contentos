@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Settings as S } from '../../shared/post';
 import { api, type AppState } from '../api';
 import { ConfirmSheet } from '../components/molecules';
+import { Notifications } from '../components/organisms/Notifications';
 
 const FOOTERS = [
   ['Short', 'Sign-off only', "I'm Dean Ogude, until next time."],
@@ -49,6 +50,7 @@ export function Settings({ initial, latest, linkedin, run, offline, signOut, toa
         </div>
       </form>
       <LinkedinCard latest={latest} linkedin={linkedin} run={run} offline={offline} />
+      <Notifications offline={offline} toast={toast} />
       <button className="btn" style={{ marginTop: 15 }} onClick={signOut}>Sign out</button>
     </>
   );
@@ -57,7 +59,9 @@ export function Settings({ initial, latest, linkedin, run, offline, signOut, toa
 function LinkedinCard({ linkedin, latest, run, offline }: { latest: number | undefined; linkedin: AppState['linkedin']; run: (t: () => Promise<unknown>, d?: string) => Promise<boolean>; offline: boolean }) {
   const [confirm, setConfirm] = useState(false);
   const days = linkedin.expiresAt ? Math.floor((Date.parse(linkedin.expiresAt) - Date.now()) / 864e5) : 0;
-  const result = new URLSearchParams(location.search).get('linkedin');
+  const query = new URLSearchParams(location.search);
+  const result = query.get('linkedin');
+  const reason = query.get('reason');
   const auto = (on: boolean) => run(() => api('/linkedin/auto', 'PUT', { on }), on ? 'Auto-posting starts tomorrow' : 'Auto-posting is off');
 
   return (
@@ -65,7 +69,7 @@ function LinkedinCard({ linkedin, latest, run, offline }: { latest: number | und
       <h2>LinkedIn</h2>
       <p className="sub">Posts the image and caption for you between 4:30 and 6:00 PM.</p>
       <div className="step-body">
-        {result === 'failed' && <p className="note warn">LinkedIn was not connected. Please try again.</p>}
+        {result === 'failed' && <p className="note warn">LinkedIn was not connected. {reason ?? 'Please try again.'}</p>}
         {!linkedin.available && <p className="note">Add your LinkedIn app keys first: run scripts/connect-linkedin.sh.</p>}
         {linkedin.name && <div className="kv"><span>Connected as</span><span>{linkedin.name}</span></div>}
         {linkedin.name && <div className="kv"><span>Access</span><span>{days > 0 ? `${days} days left` : 'Expired'}</span></div>}

@@ -17,7 +17,10 @@ export async function exchangeCode(f: Fetch, p: { code: string; clientId: string
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'authorization_code', code: p.code, client_id: p.clientId, client_secret: p.clientSecret, redirect_uri: p.redirectUri }),
   });
-  if (!res.ok) throw new Error(`LinkedIn refused the sign-in (${res.status}).`);
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string; error_description?: string };
+    throw new Error(`LinkedIn refused the sign-in (${res.status} ${body.error ?? ''}: ${body.error_description ?? ''}).`);
+  }
   const token = (await res.json()) as { access_token: string; expires_in: number };
   const me = await f('https://api.linkedin.com/v2/userinfo', { headers: { authorization: `Bearer ${token.access_token}` } });
   if (!me.ok) throw new Error(`LinkedIn profile lookup failed (${me.status}).`);

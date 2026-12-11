@@ -30,6 +30,8 @@ export const draftSchema = z.object({
   altText: z.string().trim().min(10).max(500),
   verification: z.string().trim().min(10).max(1000),
   rationale: z.string().trim().max(400).default(''),
+  /** Claims still in the post that could not be confirmed. Any entry holds the post for approval. */
+  unverified: z.array(z.string().trim().min(1).max(300)).max(6).default([]),
 });
 export type Draft = z.infer<typeof draftSchema>;
 export type CardImage = Draft['image'];
@@ -55,7 +57,7 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
-export type Status = 'ready' | 'publishing' | 'unknown' | 'posted' | 'skipped';
+export type Status = 'ready' | 'held' | 'publishing' | 'unknown' | 'posted' | 'skipped';
 export interface LinkedinStatus { available: boolean; name: string | null; expiresAt: string | null; autoSince: string | null }
 export interface Post extends Draft {
   id: number;
@@ -78,11 +80,23 @@ function slot(date: string) {
   return 16 * 60 + 30 + ((Math.floor(Date.parse(date) / 864e5) * 37) % 91);
 }
 
+export function localMinutes(timeZone: string, now: Date) {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now).split(':').map(Number);
+  return h * 60 + m;
+}
+
+export const LAST_POSTING_MINUTE = 18 * 60 + 30;
+
 /** True from the day's slot until 6:30 PM. A missed post is never published late. */
 export function isDue(date: string, timeZone: string, now: Date) {
-  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now).split(':').map(Number);
-  return h * 60 + m >= slot(date) && h * 60 + m <= 18 * 60 + 30;
+  const minutes = localMinutes(timeZone, now);
+  return minutes >= slot(date) && minutes <= LAST_POSTING_MINUTE;
 }
+
+export const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 864e5).toISOString().slice(0, 10);
+
+/** How many days past today the writer keeps drafted. */
+export const DAYS_AHEAD = 3;
 
 export function suggestedTime(date: string) {
   const minutes = slot(date);
