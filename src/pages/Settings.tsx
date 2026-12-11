@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Settings as S } from '../../shared/post';
 import { api, type AppState } from '../api';
 import { ConfirmSheet } from '../components/molecules';
+import { InstallApp } from '../components/organisms/InstallApp';
 import { Notifications } from '../components/organisms/Notifications';
 
 const FOOTERS = [
@@ -50,6 +51,7 @@ export function Settings({ initial, latest, linkedin, run, offline, signOut, toa
         </div>
       </form>
       <LinkedinCard latest={latest} linkedin={linkedin} run={run} offline={offline} />
+      <InstallApp toast={toast} />
       <Notifications offline={offline} toast={toast} />
       <button className="btn" style={{ marginTop: 15 }} onClick={signOut}>Sign out</button>
     </>

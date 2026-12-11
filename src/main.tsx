@@ -7,6 +7,7 @@ import '@fontsource/dm-mono/500.css';
 import './styles/tokens.css';
 import './styles/app.css';
 import { App } from './app';
+import './install';
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js');
 
