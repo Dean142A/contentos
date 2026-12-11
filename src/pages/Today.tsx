@@ -1,4 +1,4 @@
-import type { Post } from '../../shared/post';
+import { suggestedTime, type Post } from '../../shared/post';
 import type { AppState } from '../api';
 import { formatDate, StatusPill } from '../components/atoms';
 import { Empty } from '../components/molecules';
@@ -25,6 +25,7 @@ export function Today({ state, post, open, run, toast, offline }: Props) {
               <div className="kv"><span>Topic</span><span>{post.topic}</span></div>
               <div className="kv"><span>Format</span><span>{post.format}</span></div>
               <div className="kv"><span>Date</span><span>{formatDate(post.localDate)}</span></div>
+              <div className="kv"><span>Post at</span><span>{suggestedTime(post.localDate)}</span></div>
               {post.rationale && <p className="note" style={{ marginTop: 12 }}>{post.rationale}</p>}
               <p className="sub" style={{ marginTop: 12 }}>Check before posting: {post.verification}</p>
             </section>

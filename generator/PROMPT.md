@@ -17,7 +17,9 @@ GET brief  →  write  →  fact-check  →  POST draft  →  fix issues (max 3 
 
 ## 1. Get the brief
 
-`curl -sS "$CONTENTOS_URL/api/writer/brief" -H "Authorization: Bearer $CONTENTOS_TOKEN"`
+`curl -sS "$CONTENTOS_URL/api/writer/brief"`
+
+The environment adds the Authorization header for you. Never look for, print or set a token. If the request returns 401 or cannot connect, report the response and stop.
 
 If `alreadyDone` is true, stop. The brief gives `date`, `choice` (topic, lane, reason), `examples` (Dean's strongest posts) and `doNotRepeat`.
 
@@ -40,7 +42,7 @@ Every technical claim must be true. Run code or SQL in your environment whenever
 
 ## 4. Send the draft
 
-`POST $CONTENTOS_URL/api/writer/drafts` with the same header and `Content-Type: application/json`:
+`POST $CONTENTOS_URL/api/writer/drafts` with `Content-Type: application/json` (write the JSON to a file and use `--data @draft.json`):
 
 ```json
 {

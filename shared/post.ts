@@ -70,5 +70,13 @@ export interface Post extends Draft {
 
 export const fullCaption = (p: Pick<Post, 'body' | 'footer'>) => (p.footer ? `${p.body}\n\n${p.footer}` : p.body);
 
+/** A different posting time each day, between 4:30 and 6:00 PM in Dean's timezone. */
+export function suggestedTime(date: string) {
+  const day = Math.floor(Date.parse(date) / 864e5);
+  // 37 is coprime with 91, so the minute only repeats every 91 days.
+  const minutes = 16 * 60 + 30 + ((day * 37) % 91);
+  return `${Math.floor(minutes / 60) - 12}:${String(minutes % 60).padStart(2, '0')} PM`;
+}
+
 export const localDate = (timeZone: string, now = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);

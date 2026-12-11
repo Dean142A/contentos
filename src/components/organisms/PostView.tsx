@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Copy } from 'lucide-react';
-import { fullCaption, type Post, type Settings } from '../../../shared/post';
+import { fullCaption, suggestedTime, type Post, type Settings } from '../../../shared/post';
 import { api } from '../../api';
 import { ConfirmSheet, Step } from '../molecules';
 import { PostImage, type Rendered } from './PostImage';
@@ -75,7 +75,7 @@ export function PostView({ post, settings, run, toast, offline }: { post: Post; 
             </>}
       </Step>
 
-      <Step n={3} title="Post on LinkedIn" hint="Copy the caption, save the image, then post it yourself." done={post.status === 'posted'}>
+      <Step n={3} title="Post on LinkedIn" hint={`Suggested time ${suggestedTime(post.localDate)}. Copy the caption, save the image, then post it.`} done={post.status === 'posted'}>
         <button className="btn block primary" onClick={copy}><Copy size={16} /> Copy caption</button>
         <button className="btn block" disabled={blocked} onClick={download}>Download image</button>
         {canShare && <button className="btn block" disabled={blocked} onClick={share}>Share image</button>}

@@ -5,6 +5,7 @@ import { createApp } from '../server/app';
 import { migrate } from '../server/db';
 import { parseAnalytics, parseShares } from '../shared/linkedin';
 import { laneFor, topicStats } from '../shared/strategy';
+import { suggestedTime } from '../shared/post';
 
 const env = { APP_PASSCODE: 'test-passcode-123', SESSION_SECRET: 'test-session-secret-123', INGEST_TOKEN: 'test-ingest-token-123' };
 const NOW = new Date('2026-12-11T06:00:00Z');
@@ -77,6 +78,11 @@ describe('drafts', () => {
 });
 
 describe('imports and strategy', () => {
+  it('suggests a varying time between 4:30 and 6:00 PM', () => {
+    const times = Array.from({ length: 91 }, (_, i) => suggestedTime(new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10)));
+    expect(new Set(times).size).toBe(91);
+    for (const t of times) expect(t).toMatch(/^(4:[3-5]\d|5:\d\d|6:00) PM$/);
+  });
   it('keeps missing metrics as null', () => {
     const cell = (ref: string, v: string) => `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`;
     const url = 'https://www.linkedin.com/posts/x_a-b-share-7496614309083615233-Z9hp';

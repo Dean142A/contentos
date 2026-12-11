@@ -51,7 +51,11 @@ export function createApp(resolve: (c: Context) => Promise<Deps> | Deps) {
   const writer = new Hono<{ Variables: { deps: Deps } }>();
   writer.use('*', async (c, next) => {
     const token = c.req.header('authorization')?.replace(/^Bearer /, '') ?? '';
-    if (!(await safeEqual(token, c.var.deps.env.INGEST_TOKEN))) return c.json({ error: 'Unauthorized' }, 401);
+    if (!(await safeEqual(token, c.var.deps.env.INGEST_TOKEN))) {
+      // Describes only what the caller sent, so a misconfigured secret can be diagnosed.
+      const received = token ? `a ${token.length}-character token that does not match` : 'no token';
+      return c.json({ error: 'Unauthorized', received }, 401);
+    }
     await next();
   });
 

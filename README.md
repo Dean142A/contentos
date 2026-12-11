@@ -17,8 +17,7 @@ Live: https://post.deanogude.xyz
    - Network access: Limited, allowed domain `post.deanogude.xyz`
    - Network secret: type Bearer, website the same domain, value = the token on your clipboard
    - Environment variable: `CONTENTOS_URL=https://post.deanogude.xyz`
-3. Create a daily scheduled task (claude.ai/code/routines) on the `Dean142A/contentos` repository and that environment, with the prompt:
-   `Follow generator/PROMPT.md. The Authorization header is added by the environment, so omit it from curl.`
+3. Create a daily scheduled task (claude.ai/code/routines) in that environment, daily at 3:00 PM, with `generator/PROMPT.md` pasted in as the instructions.
 4. On your phone, open the live link, sign in, then **Add to Home Screen**.
 
 ## Local development
