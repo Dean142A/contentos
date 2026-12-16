@@ -29,8 +29,8 @@ export function featuresOf(row: Pick<LearningRow, 'text' | 'publishedOn' | 'form
   return { 'Format': row.format, 'Length': length, 'Opening': hook, 'Layout': list ? 'Numbered or bulleted list' : 'Plain paragraphs', 'Code in the post': code ? 'With code' : 'No code', 'Day posted': day };
 }
 
-// only these can be acted on by the writer; the day posted and the layout are shown, but the schedule and the house style decide those
-const WRITABLE = new Set(['Format', 'Length', 'Opening', 'Code in the post']);
+// only these can be acted on by the writer. The format is chosen by the brief for variety, and the day, layout and code are decided by the schedule and the house style, so they are shown on the page but never sent as rules
+const WRITABLE = new Set(['Length', 'Opening']);
 
 export function insightReport(rows: LearningRow[], prior = 6, minPosts = 5): InsightReport {
   const baseline = rows.reduce((n, r) => n + (r.impressions ?? 0), 0) / (rows.length || 1);

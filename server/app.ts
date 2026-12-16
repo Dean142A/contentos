@@ -136,7 +136,7 @@ export function createApp(resolve: (c: Context) => Promise<Deps> | Deps) {
     const settings = await getSettings(db);
     const today = localDate(settings.timezone, now());
     if (draft.localDate < today) return c.json({ error: 'localDate is in the past.' }, 400);
-    if (draft.localDate > addDays(today, 7)) return c.json({ error: 'localDate is more than a week ahead.' }, 400);
+    if (draft.localDate > addDays(today, DAYS_AHEAD)) return c.json({ error: `localDate is more than ${DAYS_AHEAD} days ahead.` }, 400);
     if (draft.format === 'code' && !draft.image.code) return c.json({ error: 'A code post needs image.code.' }, 400);
     if (draft.format === 'quiz' && draft.image.options.length < 2) return c.json({ error: 'A quiz post needs image.options.' }, 400);
     const status = draft.unverified.length ? 'held' : 'ready';

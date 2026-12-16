@@ -1,4 +1,5 @@
 import { suggestedTime, type Post } from '../../shared/post';
+import { api } from '../api';
 import type { AppState } from '../api';
 import { formatDate, StatusPill } from '../components/atoms';
 import { Empty } from '../components/molecules';
@@ -8,9 +9,24 @@ type Props = { state: AppState; post: Post | undefined; open: (id: number) => vo
 
 export function Today({ state, post, open, run, toast, offline }: Props) {
   const isToday = post?.localDate === state.today;
+  const held = state.posts.filter((p) => p.status === 'held').sort((a, b) => a.localDate.localeCompare(b.localDate));
   return (
     <>
       <h1 className="page-title">{!post || isToday ? 'Today' : 'Post'} · {formatDate(post?.localDate ?? state.today)}</h1>
+      {held.length > 0 && (
+        <section className="card review" aria-label="Posts that need your approval">
+          <h2>Needs your approval <span className="count">{held.length}</span></h2>
+          <p className="sub">The writer could not confirm a claim in {held.length === 1 ? 'this post' : 'these posts'}. A held post is never sent until you approve it.</p>
+          {held.slice(0, 5).map((p) => (
+            <div key={p.id} className="row-line">
+              <button className="row" onClick={() => open(p.id)}>
+                <span className="grow"><span className="title">{p.hook}</span>{formatDate(p.localDate)} · {p.topic}</span>
+              </button>
+              <button className="btn" disabled={offline} aria-label={`Approve: ${p.hook}`} onClick={() => void run(() => api(`/posts/${p.id}/approve`, 'POST'), 'Approved')}>Approve</button>
+            </div>
+          ))}
+        </section>
+      )}
       <div className="cols">
         <div className="stack">
           {post

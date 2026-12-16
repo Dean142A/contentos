@@ -15,3 +15,4 @@ tags: ["design"]
 | Empty | centered muted text, no extra card |
 | Error | one card with Retry |
 | Offline | warn banner with the saved time; writes disabled |
+| Loading | static grey placeholders (a short title bar and three card bars), no animation |

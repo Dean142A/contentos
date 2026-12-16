@@ -8,7 +8,7 @@ import { publishDue } from '../server/publisher';
 import { isPushEndpoint, notifier, vapidKeys } from '../server/push';
 import { remind } from '../server/reminders';
 import { learningRows } from '../shared/learning';
-import { DAYS_AHEAD } from '../shared/post';
+import { addDays, DAYS_AHEAD } from '../shared/post';
 import { seal } from '../server/vault';
 import { parseAnalytics, parseShares } from '../shared/linkedin';
 import { laneFor, pickTopic, topicStats } from '../shared/strategy';
@@ -83,7 +83,7 @@ describe('drafts', () => {
     expect((await call('/writer/drafts', json({ ...draft, localDate: '2026-12-10' }, bearer))).status).toBe(400);
     await call('/writer/drafts', json(draft, bearer));
     expect((await call('/writer/drafts', json({ ...draft, localDate: '2026-12-12' }, bearer))).status).toBe(409);
-    expect((await call('/writer/drafts', json({ ...draft, localDate: '2026-12-30' }, bearer))).status).toBe(400);
+    expect((await call('/writer/drafts', json({ ...draft, localDate: '2027-02-01' }, bearer))).status).toBe(400); // past the 30 days ahead
     expect((await call('/writer/drafts', json({ ...draft, localDate: '2026-12-13', format: 'quiz' }, bearer))).status).toBe(400);
   });
 });
@@ -192,6 +192,14 @@ describe('drafts ahead, approval and learning', () => {
       expect((await call('/writer/drafts', json(varied(i), bearer))).status).toBe(201);
     }
     expect(await brief()).toMatchObject({ date: '2026-12-15', alreadyDone: false, remaining: DAYS_AHEAD - 3 });
+  });
+
+  it('accepts a draft for the last day the brief looks ahead, and refuses one past it', async () => {
+    const last = addDays('2026-12-11', DAYS_AHEAD);
+    expect((await call('/writer/drafts', json({ ...varied(0), localDate: last }, bearer))).status).toBe(201);
+    const past = await call('/writer/drafts', json({ ...varied(1), localDate: addDays(last, 1) }, bearer));
+    expect(past.status).toBe(400);
+    expect(await past.json()).toMatchObject({ error: `localDate is more than ${DAYS_AHEAD} days ahead.` });
   });
 
   it('holds a draft with unverified claims until it is approved', async () => {
