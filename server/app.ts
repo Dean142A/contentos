@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { insightReport } from '../shared/insights';
 import { addDays, DAYS_AHEAD, draftSchema, editSchema, fullCaption, LAST_POSTING_MINUTE, localDate, localMinutes, metricsSchema, postedSchema, settingsSchema } from '../shared/post';
 import { overlap } from '../shared/classify';
 import { parseAnalytics, shareIdOf } from '../shared/linkedin';
@@ -117,7 +118,7 @@ export function createApp(resolve: (c: Context) => Promise<Deps> | Deps) {
     const byReach = all.filter((h) => h.impressions !== null && h.text.length > 400).sort((a, b) => b.impressions! - a.impressions!);
     const examples = [...byReach.filter((h) => h.topic === choice.topic), ...byReach.filter((h) => h.topic !== choice.topic)].slice(0, 4);
     return c.json({
-      date, alreadyDone: !missing.length, remaining: missing.length, choice, format: suggestFormat(date, before[0]?.format), footer: settings.footer,
+      date, alreadyDone: !missing.length, remaining: missing.length, insights: insightReport(scored).rules, choice, format: suggestFormat(date, before[0]?.format), footer: settings.footer,
       examples: examples.map((e) => ({ topic: e.topic, impressions: e.impressions, text: e.text })),
       doNotRepeat: [
         ...posts.slice(0, 30).map((p) => p.hook),
@@ -180,7 +181,7 @@ export function createApp(resolve: (c: Context) => Promise<Deps> | Deps) {
     const account = await getLinkedin(db);
     return c.json({
       linkedin: { available: !!c.var.deps.linkedin, name: account?.name ?? null, expiresAt: account?.expiresAt ?? null, autoSince: account?.autoSince ?? null },
-      today, settings, posts: rows.map(toPost), topics: topicStats(scored, today),
+      today, settings, posts: rows.map(toPost), topics: topicStats(scored, today), learning: insightReport(scored),
       top: top.map((t) => ({ title: t.text.split('\n')[0].slice(0, 110), url: t.url, topic: t.topic, publishedOn: t.publishedOn, impressions: t.impressions, engagements: t.engagements })),
       coverage: { posts: all.length, measured: all.filter((h) => h.impressions !== null).length },
     });

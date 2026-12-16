@@ -20,3 +20,4 @@ tags: ["memory", "architecture"]
 | Server image drawn by Cloudflare Browser Rendering | same renderer as the phone | satori |
 
 | 2026-12-11 | Drafts 3 days ahead, approval hold for unverified claims, learning from published posts, payload-less web push | Dean asked for all proposed improvements | encrypted push payloads |
+| 2026-12-16 | Drafts up to 30 days ahead (about 10 a run); feature insights (format, length, opening, code, layout, day) scored like topics and fed to the writer as rules; learning curve by month; writer on Sonnet 5.5 on the main plan | Dean wants a month of posts written at once and a smarter loop, without burning Opus limits; the Duet credit cannot reach the Worker | Duet bridge (deferred), Opus writer |

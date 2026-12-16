@@ -8,6 +8,7 @@ import { publishDue } from '../server/publisher';
 import { isPushEndpoint, notifier, vapidKeys } from '../server/push';
 import { remind } from '../server/reminders';
 import { learningRows } from '../shared/learning';
+import { DAYS_AHEAD } from '../shared/post';
 import { seal } from '../server/vault';
 import { parseAnalytics, parseShares } from '../shared/linkedin';
 import { laneFor, pickTopic, topicStats } from '../shared/strategy';
@@ -185,12 +186,12 @@ describe('drafts ahead, approval and learning', () => {
   const words = ['alpha', 'bravo', 'carbon', 'delta'];
   const varied = (i: number) => ({ ...draft, localDate: `2026-12-${11 + i}`, hook: `A ${words[i]} failure nobody expected here.`, body: `The ${words[i]} case ${words[i]} shows ${words[i]} behaviour. `.repeat(12) });
 
-  it('fills today and three days ahead, then stops', async () => {
+  it('asks for the next missing day, up to a month ahead', async () => {
     for (let i = 0; i < 4; i++) {
-      expect(await brief()).toMatchObject({ date: `2026-12-${11 + i}`, alreadyDone: false, remaining: 4 - i });
+      expect(await brief()).toMatchObject({ date: `2026-12-${11 + i}`, alreadyDone: false, remaining: DAYS_AHEAD + 1 - i });
       expect((await call('/writer/drafts', json(varied(i), bearer))).status).toBe(201);
     }
-    expect(await brief()).toMatchObject({ alreadyDone: true, remaining: 0 });
+    expect(await brief()).toMatchObject({ date: '2026-12-15', alreadyDone: false, remaining: DAYS_AHEAD - 3 });
   });
 
   it('holds a draft with unverified claims until it is approved', async () => {

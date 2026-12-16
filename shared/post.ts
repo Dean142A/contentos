@@ -96,7 +96,7 @@ export function isDue(date: string, timeZone: string, now: Date) {
 export const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 864e5).toISOString().slice(0, 10);
 
 /** How many days past today the writer keeps drafted. */
-export const DAYS_AHEAD = 3;
+export const DAYS_AHEAD = 30;
 
 export function suggestedTime(date: string) {
   const minutes = slot(date);

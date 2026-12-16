@@ -1,9 +1,10 @@
 import type { LinkedinStatus, Post, Settings } from '../shared/post';
 import type { TopicStat } from '../shared/strategy';
+import type { InsightReport } from '../shared/insights';
 
 export interface TopPostRow { title: string; url: string; topic: string; publishedOn: string; impressions: number; engagements: number | null }
 export interface AppState {
-  today: string; settings: Settings; posts: Post[]; topics: TopicStat[]; top: TopPostRow[];
+  today: string; settings: Settings; posts: Post[]; topics: TopicStat[]; learning: InsightReport; top: TopPostRow[];
   coverage: { posts: number; measured: number };
   linkedin: LinkedinStatus;
 }

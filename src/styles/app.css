@@ -107,3 +107,13 @@ textarea.mono { font-family: var(--mono); font-size: 14px; }
   [data-vaul-drawer].sheet::after { display: none; }
   [data-vaul-drawer].sheet { transform: translate(-50%, -50%) !important; }
 }
+
+.curve { display: flex; align-items: flex-end; gap: 6px; height: 170px; padding: 16px 12px 10px; }
+.curve .bar { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.curve .bar i { display: block; width: 100%; max-width: 28px; background: var(--accent); border-radius: 6px 6px 0 0; }
+.curve .bar i.unknown { background: var(--fill-active); }
+.curve .value { font-size: 10px; color: var(--muted); }
+.curve .month { font-size: 10px; color: var(--muted); font-family: var(--mono); }
+.lift { min-width: 44px; text-align: center; font-size: 12px; padding: 4px 8px; border-radius: var(--r-pill); font-family: var(--mono); }
+.lift.up { background: var(--cyan-bg); color: var(--cyan-ink); }
+.lift.down { background: var(--warn-bg); color: var(--warn-ink); }
