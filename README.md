@@ -1,14 +1,33 @@
 # ContentOS
 
-One ready-to-post LinkedIn package a day for Dean Ogude: caption, 1080×1350 image, copy, download, mark as posted. Installable PWA.
+A small installable web app that prepares one ready-to-post LinkedIn package a day (caption, 1080x1350 image, copy and download) and can publish it. It keeps a month of drafts ahead, learns from the numbers of past posts, and shows what is working.
 
 ```
-Claude scheduled task ──brief/draft──▶ Cloudflare Worker (Hono + PWA) ──▶ Bunny Database
-                                              ▲
-                                     your phone (draws the PNG, copies the caption)
+Claude scheduled task ──brief/draft──▶ Cloudflare Worker (Hono + PWA) ──▶ libSQL (Bunny Database)
+                                              ▲                │
+                                     phone (draws the PNG)     └─▶ LinkedIn (official member API)
 ```
 
 Live: https://post.deanogude.xyz
+
+## What is in it
+
+- **Worker API** (Hono, TypeScript): sessions, the writer's brief and draft endpoints, LinkedIn connect and publish, web push, a 5-minute cron for publishing and reminders.
+- **PWA** (React, Vite): Today, History (list and month calendar, status filters, inline approve), Analytics (learning curve, what the best posts have in common), Settings. Keyboard shortcuts, offline copy of the last state.
+- **Learning loop** (`shared/`): topics are scored by reach per post written and shrunk toward the overall rate, so a topic with two lucky posts never outranks one with sixty. Features such as opening, length and format are scored the same way and sent to the writer as rules. A post with no numbers counts as unknown, never as zero.
+- **The image** is drawn with canvas on the phone and with Cloudflare Browser Rendering on the server, from the same template.
+
+## Security decisions
+
+- Sessions are HMAC-signed, HttpOnly, SameSite=Strict cookies. Every write needs a custom header, and the writer authenticates with its own bearer token.
+- LinkedIn tokens are sealed with AES-GCM before they are stored. The OAuth state is signed with a separate key and expires after 30 minutes.
+- Publishing claims a post atomically, so two runs can never post the same one. If LinkedIn's answer is unclear, the post is marked `unknown` and is never retried; the app asks you to check.
+- Text is escaped for LinkedIn's "little text" format, and uploads are parsed with strict schemas (Zod).
+- No secret is in the repository: `.env` and the data folder are ignored, and the setup scripts put tokens on the clipboard instead of printing them.
+
+## Tests
+
+`pnpm test` runs 27 tests: the API and publisher with a fake database, the learning and insight scoring, the calendar, and the LinkedIn parsers.
 
 ## Finish setup (once)
 
@@ -52,7 +71,7 @@ Export content analytics from LinkedIn and upload it on the Analytics screen. To
 
 | Feature | Rule |
 | --- | --- |
-| Drafts ahead | today plus 3 days; the writer adds at most 2 per run |
+| Drafts ahead | today plus 30 days; the writer adds up to 10 per run |
 | Formats | rotates code, quiz, scenario and explainer cards |
 | Approval hold | a draft listing unverified claims waits for **Approve post** |
 | Learning | published posts and their numbers feed topic ranking |
